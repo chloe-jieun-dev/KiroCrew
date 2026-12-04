@@ -1444,8 +1444,19 @@ class GatewayManager:
         applied = reply.get("capacity")
         return int(applied) if isinstance(applied, int) and not isinstance(applied, bool) else None
 
-    async def stats(self) -> dict:
-        """Return the daemon's pool snapshot, or ``{}`` on any error."""
+    async def stats(self, *, fallback_counts: bool = True) -> dict:
+        """Return the daemon's pool snapshot, or ``{}`` on any error.
+
+        ``fallback_counts=False`` asks the daemon to leave ``stub_fallbacks`` out of the
+        reply, so it does not read the fallback log for a caller that never reads the
+        counts. A daemon that predates the field ignores it and counts as before, so in
+        that reply a missing ``stub_fallbacks`` means "not asked", never zero.
+        """
+        frame = (
+            b'{"type":"stats"}\n'
+            if fallback_counts
+            else b'{"type":"stats","stub_fallbacks":false}\n'
+        )
         try:
             reader, writer = await asyncio.wait_for(
                 transport.connect(
@@ -1458,7 +1469,7 @@ class GatewayManager:
             logger.warning("mcp-gateway stats connect failed: %s", exc)
             return {}
         try:
-            writer.write(b'{"type":"stats"}\n')
+            writer.write(frame)
             await asyncio.wait_for(writer.drain(), timeout=_PING_TIMEOUT_SECS)
             line = await asyncio.wait_for(reader.readuntil(b"\n"), timeout=_PING_TIMEOUT_SECS)
             msg = json.loads(line.decode("utf-8"))

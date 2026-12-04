@@ -2474,6 +2474,11 @@ that ends the wait is answered to kiro-cli as JSON-RPC error `-32001` with
 left open (`_serve_capacity_refusal`): the session is told the gateway is full,
 not that the server crashed, and no exec is run. The `stats` frame carries an
 `admission` snapshot (gate capacity/in-flight/queued/outcomes, budget counters).
+It carries the `stub_fallbacks` counts unless the frame's `stub_fallbacks` is the JSON
+literal `false`; then the daemon reads neither `stub_fallback.jsonl` nor its rotated
+`.jsonl.1` for it. A daemon that predates the field ignores it, and its reply carries
+the counts. The adaptive controller asks that way on every sample; the dashboard's
+routes and the KAS readiness reader send the plain frame.
 
 ### Windows target command spelling
 

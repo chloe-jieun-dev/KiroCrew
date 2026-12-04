@@ -75,6 +75,13 @@ has a "not measured" value and an unmeasured field never fires.
 | `gate_slow_inits` | `SpawnGate` snapshot `slow_inits`: successful inits in the daemon's last `SLOW_INIT_WINDOW_SECS` (60) that took `>= SLOW_INIT_FRACTION` (80 %) of their own `initialize_timeout_secs` | both tracks; **sufficient alone for the gate** | `>= gate_slow_inits` (2), from `>= slow_keys` (2) pools (below), so one slow but healthy server does not cut it |
 | provider 429 | `record_provider_throttle(scope)` | **per provider** | reported on `Decision.throttled_providers`; **never** a host signal |
 
+While a live gateway manager is published, each sample reads the daemon's `stats`
+frame as `{"type": "stats", "stub_fallbacks": false}`
+(`GatewayManager.stats(fallback_counts=False)`): the controller reads only
+`stats.admission`, so a daemon that knows the field does not read the fallback log
+for it (an older daemon ignores the field and counts as before). The frame still
+carries the pool snapshot and, with prewarming on, the warm-pool tally.
+
 `PressureReport.exec_signals` is the set minus `HOST_ONLY_SIGNALS`, and
 `exec_corroborated` is two or more of them in one sample: nothing is sufficient
 alone for the execution cap. The spawn gate reads `gate_signals` (the set minus

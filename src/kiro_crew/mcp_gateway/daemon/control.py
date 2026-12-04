@@ -865,8 +865,11 @@ async def _serve_control_frame(
             snapshot.update(hot_keys.hit_stats())
         # Plain blocking file I/O (≤ ~2 MiB of JSONL under the rotation cap) —
         # off the event loop, or every concurrent gateway task stalls behind a
-        # stats poll.
-        snapshot["stub_fallbacks"] = await asyncio.to_thread(facade.stub_fallback_counts)
+        # stats poll. A caller that never reads the counts (the adaptive
+        # controller, every ``controller_sample_secs``) sends
+        # ``"stub_fallbacks": false`` and the log is not read for it.
+        if register.get("stub_fallbacks") is not False:
+            snapshot["stub_fallbacks"] = await asyncio.to_thread(facade.stub_fallback_counts)
         if admission is not None:
             snapshot["admission"] = admission.snapshot()
         await _write_json_line(writer, {"type": "stats", **snapshot})

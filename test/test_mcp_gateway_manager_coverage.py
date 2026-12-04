@@ -119,6 +119,26 @@ async def test_stats_returns_only_a_stats_frame(monkeypatch, tmp_path, reply, sn
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
+    "reply",
+    [
+        b'{"type":"stats","admission":{"spawn_gate":{"capacity":3}}}\n',
+        # An older daemon ignores the field and still counts the fallbacks.
+        b'{"type":"stats","stub_fallbacks":{"total":1},'
+        b'"admission":{"spawn_gate":{"capacity":3}}}\n',
+    ],
+    ids=["honoured", "older-daemon"],
+)
+async def test_stats_without_fallback_counts_says_so_in_the_frame(monkeypatch, tmp_path, reply):
+    writer = _double_transport(monkeypatch, reply=reply)
+
+    snapshot = await _manager(tmp_path).stats(fallback_counts=False)
+
+    assert snapshot["admission"] == {"spawn_gate": {"capacity": 3}}
+    writer.write.assert_called_once_with(b'{"type":"stats","stub_fallbacks":false}\n')
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
     ("reply", "alive"), [(b'{"type":"pong"}\n', True), (b'{"type":"nope"}\n', False), (None, False)]
 )
 async def test_ping_is_true_only_when_the_daemon_answers_a_pong(

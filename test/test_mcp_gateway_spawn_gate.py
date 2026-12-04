@@ -1154,11 +1154,15 @@ class TestEnsureBackendWire:
         assert frames[1]["class"] == "capacity" and "fallback" not in frames[1]
 
     @pytest.mark.asyncio
-    async def test_stats_carry_the_admission_snapshot(self, peer_ok) -> None:
+    @pytest.mark.parametrize(
+        "request_frame",
+        [{"type": "stats"}, {"type": "stats", "stub_fallbacks": False}],
+        ids=["plain", "without-fallback-counts"],
+    )
+    async def test_stats_carry_the_admission_snapshot(self, peer_ok, request_frame) -> None:
+        # The adaptive controller asks without the fallback counts and reads only this.
         writer = _FakeWriter()
-        await _handle(
-            _ScriptedReader({"type": "stats"}), writer, _fake_pool(), _admission(capacity=3)
-        )
+        await _handle(_ScriptedReader(request_frame), writer, _fake_pool(), _admission(capacity=3))
         (frame,) = writer.frames()
         assert frame["admission"]["spawn_gate"]["capacity"] == 3
         assert "host_budget" in frame["admission"]

@@ -325,6 +325,31 @@ class TestControlFrames:
         assert writer.frames() == [{"type": "stats", "backends": 0, "stub_fallbacks": _fb}]
 
     @pytest.mark.asyncio
+    async def test_stats_without_fallback_counts_does_not_read_the_log(self, peer_ok, monkeypatch):
+        """The adaptive controller asks every few seconds and reads only ``admission``."""
+        counted: list[int] = []
+        monkeypatch.setattr(gw, "stub_fallback_counts", lambda: counted.append(1) or {"total": 0})
+        writer = _FakeWriter()
+
+        await _handle(
+            _ScriptedReader({"type": "stats", "stub_fallbacks": False}), writer, _fake_pool()
+        )
+
+        assert counted == []
+        assert writer.frames() == [{"type": "stats", "backends": 0}]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("value", [True, None, 0, "false"])
+    async def test_stats_counts_the_fallbacks_unless_told_false(self, peer_ok, monkeypatch, value):
+        _fb = {"window_secs": 1, "total": 0, "by_server": {}, "by_reason": {}}
+        monkeypatch.setattr(gw, "stub_fallback_counts", lambda: _fb)
+        writer = _FakeWriter()
+        await _handle(
+            _ScriptedReader({"type": "stats", "stub_fallbacks": value}), writer, _fake_pool()
+        )
+        assert writer.frames() == [{"type": "stats", "backends": 0, "stub_fallbacks": _fb}]
+
+    @pytest.mark.asyncio
     async def test_abort_frame_cancels_in_flight_work_for_the_named_runtime(self, peer_ok):
         conn = gw._StubConn("stub-abort", [7777], "demo-mcp", None)
         gw._conn_index_add(conn)
